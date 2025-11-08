@@ -1,0 +1,111 @@
+
+
+# =====================================
+# Measurement Invariance for PHQ-13
+# =====================================
+
+# Step 0: Load packages
+library(haven)    # Read SPSS files
+library(lavaan)   # CFA / measurement invariance
+
+# Step 1: Load SPSS dataset
+data_path <- ""
+data <- read_sav(data_path)
+
+# Step 2: Create AgeGroup variable (median split)
+data$AgeGroup <- ifelse(data$Age <= 52, "Young", "Old")
+table(data$AgeGroup)
+
+# Step 3: Define PHQ items (exclude PHQ4 & PHQ11)
+ordinal_items <- c("PHQ1","PHQ2","PHQ3","PHQ5","PHQ6","PHQ7",
+                   "PHQ9","PHQ10","PHQ12","PHQ13","PHQ14","PHQ15")
+
+# Step 4: Define CFA 3-factor model
+phq_model <- '
+Pain_Fatigue =~ PHQ2 + PHQ7 + PHQ3 + PHQ5 + PHQ14 + PHQ15
+Gastrointestinal =~ PHQ13 + PHQ1 + PHQ12
+Cardiopulmonary =~ PHQ10 + PHQ9 + PHQ6
+'
+
+# =====================================
+# Measurement invariance by Gender
+# =====================================
+
+# Configural invariance
+configural_gender <- cfa(
+  model = phq_model,
+  data = data,
+  ordered = ordinal_items,
+  group = "Gender",
+  estimator = "WLSMV"
+)
+summary(configural_gender, fit.measures = TRUE)
+
+# Metric invariance (equal loadings)
+metric_gender <- cfa(
+  model = phq_model,
+  data = data,
+  ordered = ordinal_items,
+  group = "Gender",
+  estimator = "WLSMV",
+  group.equal = "loadings"
+)
+summary(metric_gender, fit.measures = TRUE)
+
+# Scalar invariance (equal loadings + thresholds)
+scalar_gender <- cfa(
+  model = phq_model,
+  data = data,
+  ordered = ordinal_items,
+  group = "Gender",
+  estimator = "WLSMV",
+  group.equal = c("loadings", "thresholds")
+)
+summary(scalar_gender, fit.measures = TRUE)
+
+# Compare models (chi-square diff test)
+anova(configural_gender, metric_gender, scalar_gender)
+
+# =====================================
+# Measurement invariance by AgeGroup
+# =====================================
+
+# Configural invariance
+configural_age <- cfa(
+  model = phq_model,
+  data = data,
+  ordered = ordinal_items,
+  group = "AgeGroup",
+  estimator = "WLSMV"
+)
+summary(configural_age, fit.measures = TRUE)
+
+# Metric invariance (equal loadings)
+metric_age <- cfa(
+  model = phq_model,
+  data = data,
+  ordered = ordinal_items,
+  group = "AgeGroup",
+  estimator = "WLSMV",
+  group.equal = "loadings"
+)
+summary(metric_age, fit.measures = TRUE)
+
+# Scalar invariance (equal loadings + thresholds)
+scalar_age <- cfa(
+  model = phq_model,
+  data = data,
+  ordered = ordinal_items,
+  group = "AgeGroup",
+  estimator = "WLSMV",
+  group.equal = c("loadings","thresholds")
+)
+summary(scalar_age, fit.measures = TRUE)
+
+# Compare models
+anova(configural_age, metric_age, scalar_age)
+
+# =====================================
+# END OF SCRIPT
+# =====================================
+

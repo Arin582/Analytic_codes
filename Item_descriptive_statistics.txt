@@ -1,0 +1,50 @@
+
+
+# Load required libraries
+if(!require(haven)) install.packages("haven")
+if(!require(moments)) install.packages("moments")
+if(!require(psych)) install.packages("psych")
+if(!require(dplyr)) install.packages("dplyr")
+
+library(haven)
+library(moments)
+library(psych)
+library(dplyr)
+
+# Load data
+file_path <- ""
+data <- read_sav(file_path)
+
+# Select PHQ1 to PHQ15
+phq_items <- data %>% select(starts_with("PHQ"))
+
+# Remove problematic items PHQ4 and PHQ11
+phq_items <- phq_items %>% select(-PHQ4, -PHQ11)
+
+# Generate descriptive statistics: mean, SD, median, skewness, kurtosis
+describe_item <- function(x) {
+  x_num <- as.numeric(x)
+  c(
+    Mean = mean(x_num, na.rm = TRUE),
+    SD = sd(x_num, na.rm = TRUE),
+    Median = median(x_num, na.rm = TRUE),
+    Skewness = skewness(x_num, na.rm = TRUE),
+    Kurtosis = kurtosis(x_num, na.rm = TRUE)
+  )
+}
+
+desc_stats <- sapply(phq_items, describe_item)
+desc_stats <- t(desc_stats)
+desc_stats <- round(desc_stats, 2)
+print(desc_stats)
+
+# OPTIONAL: show frequency and percentage for each response category per item to illustrate ordinal nature
+freq_table <- function(x) {
+  tab <- table(x)
+  prop <- prop.table(tab) * 100
+  data.frame(Response=names(tab), Frequency=as.vector(tab), Percentage=round(as.vector(prop),2))
+}
+
+# Example for PHQ1:
+print(freq_table(phq_items$PHQ1))
+

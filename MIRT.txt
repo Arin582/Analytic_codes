@@ -1,0 +1,62 @@
+
+
+
+library(mirt)
+
+# Fit exploratory 3-factor graded response model to PHQ items
+efa_mod <- mirt(df_phq_num, 3, itemtype = "graded", SE = TRUE, verbose = TRUE)
+
+# Summarize model results (rotated factor loadings, communalities)
+summary_res <- summary(efa_mod, rotate = "oblimin")
+print(summary_res)
+
+# Extract and print item parameters (discrimination and thresholds)
+item_params <- coef(efa_mod, simplify = TRUE)$items
+print(item_params)
+
+# Calculate M2 global model fit statistic and related indices
+m2_fit <- M2(efa_mod)
+print(m2_fit)
+
+# Calculate item-level fit statistics (S-X2, RMSEA per item)
+item_fit <- itemfit(efa_mod)
+print(item_fit)
+
+# Plot test information curve(s)
+plot(efa_mod, type = "info")
+
+# Extract and view factor scores (theta estimates)
+theta_scores <- fscores(efa_mod)
+head(theta_scores)
+
+# Omega reliability calculation -------------------------------------------------
+
+# Convert rotated factor loadings and communalities to numeric for calculations
+loadings_matrix <- as.matrix(summary_res$rotF)
+communalities <- as.numeric(summary_res$h2)
+
+# Unique variances for each item
+unique_vars <- 1 - communalities
+
+# Function to calculate omega reliability for a given factor
+omega_calc <- function(items, factor_index){
+  l <- loadings_matrix[items, factor_index]
+  u <- unique_vars[items]
+  numerator <- sum(l)^2
+  denominator <- numerator + sum(u)
+  omega <- numerator / denominator
+  return(omega)
+}
+
+# Identify items strongly loading on each factor (threshold: abs(loading) > 0.4)
+items_f1 <- which(abs(loadings_matrix[,1]) > 0.4)
+items_f2 <- which(abs(loadings_matrix[,2]) > 0.4)
+items_f3 <- which(abs(loadings_matrix[,3]) > 0.4)
+
+# Calculate omega for each factor
+omega_f1 <- omega_calc(items_f1, 1)
+omega_f2 <- omega_calc(items_f2, 2)
+omega_f3 <- omega_calc(items_f3, 3)
+
+omega_reliabilities <- c(F1 = omega_f1, F2 = omega_f2, F3 = omega_f3)
+print(omega_reliabilities)

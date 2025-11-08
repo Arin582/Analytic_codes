@@ -1,0 +1,102 @@
+# Load required libraries
+library(haven)    # for loading .sav SPSS files
+library(qgraph)   # for network estimation and plotting
+library(bootnet)  # for bootstrap stability analysis
+library(igraph)   # for community detection
+
+# Load your data (adjust path)
+data_path <- ""
+psych_data <- read_sav(data_path)
+
+# Select PHQ items excluding PHQ4 and PHQ11 per reviewer request
+phq_items <- paste0("PHQ", c(1:3, 5:10, 12:15))
+phq_data <- psych_data[, phq_items]
+
+# Remove cases with missing data on selected PHQ items
+phq_data <- na.omit(phq_data)
+
+# Estimate regularized partial correlation network using EBICglasso
+network <- estimateNetwork(phq_data, default = "EBICglasso", tuning = 0.5)
+
+# =====================================
+# Community detection (on adjacency matrix)
+# =====================================
+adj_matrix <- network$graph
+
+# Convert to igraph object
+g <- graph_from_adjacency_matrix(adj_matrix, mode = "undirected", weighted = TRUE, diag = FALSE)
+
+# Louvain clustering
+louvain_clusters <- cluster_louvain(g)
+print(membership(louvain_clusters))
+
+# Walktrap clustering
+walktrap_clusters <- cluster_walktrap(g)
+print(membership(walktrap_clusters))
+
+# Add clustering results as node colors for visualization
+node_colors <- membership(louvain_clusters)  # or use walktrap if preferred
+node_colors <- as.factor(node_colors)
+
+# =====================================
+# Network plot (clean version with community colors)
+# =====================================
+set.seed(123)  # reproducibility
+par(mar = c(5, 4, 4, 2))   # default margins
+
+qgraph(network$graph,
+       layout = "spring",
+       labels = phq_items,
+       cut = 0.1,
+       label.cex = 0.7,
+       vsize = 12,
+       edge.color = "darkgreen",
+       esize = 15,
+       color = rainbow(length(unique(node_colors)))[node_colors]
+)
+# (No title to keep the figure clean)
+
+# =====================================
+# Centrality analysis
+# =====================================
+centrality_results <- centrality(network)
+print(centrality_results)
+
+centralityPlot(network)
+
+# =====================================
+# Bootstrap stability
+# =====================================
+boot_results_case <- bootnet(network, nBoots = 1000, type = "case")
+plot(boot_results_case)
+
+cs_values <- corStability(boot_results_case)
+print(cs_values)
+
+# =====================================
+# Edge-weight accuracy bootstrap
+# =====================================
+boot_results_edge <- bootnet(network, nBoots = 1000, type = "nonparametric")
+plot(boot_results_edge, labels = FALSE, order = "sample")
+
+# =====================================
+# Save outputs
+# =====================================
+write.csv(centrality_results$OutDegree, "centrality_strength.csv")
+write.csv(cs_values, "cs_coefficients.csv")
+write.csv(membership(louvain_clusters), "louvain_clusters.csv")
+write.csv(membership(walktrap_clusters), "walktrap_clusters.csv")
+
+# High-resolution export for publication
+png("phq_network.png", width = 2000, height = 2000, res = 300)
+qgraph(network$graph,
+       layout = "spring",
+       labels = phq_items,
+       cut = 0.1,
+       label.cex = 0.7,
+       vsize = 12,
+       edge.color = "darkgreen",
+       esize = 15,
+       color = rainbow(length(unique(node_colors)))[node_colors]
+)
+dev.off()

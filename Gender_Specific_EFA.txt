@@ -1,0 +1,195 @@
+
+
+
+# =========================================
+# Full Gender-Specific EFA Script for PHQ-15
+# =========================================
+
+# Load required packages
+library(haven)       # Read SPSS .sav
+library(psych)       # EFA, KMO, Bartlett, polychoric
+library(GPArotation) # Rotations
+
+# -----------------------
+# Load data
+# -----------------------
+data <- read_sav(file.choose())
+
+# Define all PHQ items
+phq_items_all <- paste0("PHQ", 1:15)
+
+# -----------------------
+# Male EFA (exclude PHQ4 and PHQ11)
+# -----------------------
+male_items <- setdiff(phq_items_all, c("PHQ4", "PHQ11"))
+male_data <- subset(data, Gender == 1)
+
+# Convert to numeric
+male_data[male_items] <- sapply(male_data[male_items], as.numeric)
+
+# Compute polychoric correlation
+poly_male <- polychoric(male_data[, male_items])$rho
+
+# Check sampling adequacy
+cat("=== Male KMO ===\n")
+print(KMO(poly_male))
+cat("\n=== Male Bartlett Test ===\n")
+print(cortest.bartlett(poly_male, n = nrow(male_data)))
+
+# Parallel analysis
+fa.parallel(poly_male, n.obs = nrow(male_data), fa = "fa", n.iter = 100,
+            main = "Male Parallel Analysis Scree Plot")
+
+# 3-Factor EFA
+efa_male <- fa(poly_male, nfactors = 3, rotate = "oblimin", fm = "minres")
+cat("\n=== Male 3-Factor Loadings ===\n")
+print(efa_male, cutoff = 0.3)
+fa.diagram(efa_male, main = "Male 3-Factor EFA")
+
+# -----------------------
+# Female EFA (exclude PHQ11 only)
+# -----------------------
+female_items <- setdiff(phq_items_all, c("PHQ11"))
+female_data <- subset(data, Gender == 2)
+
+# Convert to numeric
+female_data[female_items] <- sapply(female_data[female_items], as.numeric)
+
+# Compute polychoric correlation
+poly_female <- polychoric(female_data[, female_items])$rho
+
+# Check sampling adequacy
+cat("\n=== Female KMO ===\n")
+print(KMO(poly_female))
+cat("\n=== Female Bartlett Test ===\n")
+print(cortest.bartlett(poly_female, n = nrow(female_data)))
+
+# Parallel analysis
+fa.parallel(poly_female, n.obs = nrow(female_data), fa = "fa", n.iter = 100,
+            main = "Female Parallel Analysis Scree Plot")
+
+# 3-Factor EFA
+efa_female <- fa(poly_female, nfactors = 3, rotate = "oblimin", fm = "minres")
+cat("\n=== Female 3-Factor Loadings ===\n")
+print(efa_female, cutoff = 0.3)
+fa.diagram(efa_female, main = "Female 3-Factor EFA")
+
+# -----------------------
+# Optional: Export Loadings Tables
+# -----------------------
+loadings_male <- as.data.frame(round(efa_male$loadings[,], 2))
+loadings_male$communality <- round(efa_male$communality, 2)
+loadings_male$uniqueness <- round(efa_male$uniquenesses, 2)
+
+loadings_female <- as.data.frame(round(efa_female$loadings[,], 2))
+loadings_female$communality <- round(efa_female$communality, 2)
+loadings_female$uniqueness <- round(efa_female$uniquenesses, 2)
+
+# View tables
+View(loadings_male)
+View(loadings_female)
+
+> efa_male <- fa(poly_male, nfactors = 3, rotate = "oblimin", fm = "ml", scores = "tenBerge")
+> print(efa_male, cutoff = 0.3)
+Factor Analysis using method =  ml
+Call: fa(r = poly_male, nfactors = 3, rotate = "oblimin", scores = "tenBerge", 
+    fm = "ml")
+Standardized loadings (pattern matrix) based upon correlation matrix
+        ML2   ML1   ML3   h2    u2 com
+PHQ1   0.42  0.07  0.29 0.39 0.609 1.8
+PHQ2   0.74 -0.02 -0.09 0.50 0.501 1.0
+PHQ3   0.79  0.15 -0.36 0.73 0.268 1.5
+PHQ5   0.62  0.05  0.11 0.48 0.516 1.1
+PHQ6   0.11  0.75  0.04 0.70 0.298 1.1
+PHQ7   0.57  0.04  0.37 0.61 0.389 1.7
+PHQ8   0.05  0.14  0.84 0.85 0.153 1.1
+PHQ9   0.38  0.34  0.28 0.63 0.370 2.8
+PHQ10 -0.05  1.03  0.01 1.00 0.005 1.0
+PHQ12  0.49  0.03  0.05 0.27 0.727 1.0
+PHQ13  0.41  0.06  0.23 0.32 0.679 1.6
+PHQ14  0.80 -0.03  0.22 0.75 0.249 1.2
+PHQ15  0.53  0.23  0.07 0.53 0.470 1.4
+
+                       ML2  ML1  ML3
+SS loadings           4.02 2.24 1.50
+Proportion Var        0.31 0.17 0.12
+Cumulative Var        0.31 0.48 0.60
+Proportion Explained  0.52 0.29 0.19
+Cumulative Proportion 0.52 0.81 1.00
+
+ With factor correlations of 
+     ML2  ML1  ML3
+ML2 1.00 0.65 0.28
+ML1 0.65 1.00 0.35
+ML3 0.28 0.35 1.00
+
+Mean item complexity =  1.4
+Test of the hypothesis that 3 factors are sufficient.
+
+df null model =  78  with the objective function =  7.92 0.3
+df of  the model are 42  and the objective function was  0.65 
+ 0.3
+The root mean square of the residuals (RMSR) is  0.04 
+The df corrected root mean square of the residuals is  0.06 
+ 0.3
+Fit based upon off diagonal values = 0.99
+Measures of factor score adequacy             
+                                                   ML2  ML1  ML3
+Correlation of (regression) scores with factors   0.95 1.00 0.93
+Multiple R square of scores with factors          0.91 1.00 0.86
+Minimum correlation of possible factor scores     0.82 0.99 0.72
+> fa.diagram(efa_male, main = "Male 3-Factor EFA")
+> 
+> # Female 3-Factor EFA (stable)
+> efa_female <- fa(poly_female, nfactors = 3, rotate = "oblimin", fm = "ml", scores = "tenBerge")
+> print(efa_female, cutoff = 0.3)
+Factor Analysis using method =  ml
+Call: fa(r = poly_female, nfactors = 3, rotate = "oblimin", scores = "tenBerge", 
+    fm = "ml")
+Standardized loadings (pattern matrix) based upon correlation matrix
+        ML2   ML3  ML1   h2    u2 com
+PHQ1   0.41  0.18 0.11 0.36 0.645 1.6
+PHQ2   0.04  0.66 0.15 0.58 0.416 1.1
+PHQ3   0.01  0.82 0.03 0.71 0.294 1.0
+PHQ4   0.60 -0.40 0.00 0.30 0.701 1.7
+PHQ5   0.63  0.14 0.01 0.51 0.485 1.1
+PHQ6   0.28  0.11 0.52 0.58 0.423 1.6
+PHQ7   0.68  0.13 0.03 0.59 0.413 1.1
+PHQ8   0.68 -0.07 0.07 0.47 0.533 1.0
+PHQ9   0.15  0.24 0.41 0.45 0.550 1.9
+PHQ10 -0.03 -0.02 1.02 1.00 0.005 1.0
+PHQ12  0.48  0.23 0.09 0.46 0.545 1.5
+PHQ13  0.52  0.12 0.07 0.40 0.603 1.2
+PHQ14  0.32  0.55 0.00 0.57 0.429 1.6
+PHQ15  0.40  0.33 0.00 0.39 0.610 1.9
+
+                       ML2  ML3  ML1
+SS loadings           3.16 2.29 1.89
+Proportion Var        0.23 0.16 0.13
+Cumulative Var        0.23 0.39 0.52
+Proportion Explained  0.43 0.31 0.26
+Cumulative Proportion 0.43 0.74 1.00
+
+ With factor correlations of 
+     ML2  ML3  ML1
+ML2 1.00 0.46 0.50
+ML3 0.46 1.00 0.51
+ML1 0.50 0.51 1.00
+
+Mean item complexity =  1.4
+Test of the hypothesis that 3 factors are sufficient.
+
+df null model =  91  with the objective function =  7.01 0.3
+df of  the model are 52  and the objective function was  1.08 
+ 0.3
+The root mean square of the residuals (RMSR) is  0.05 
+The df corrected root mean square of the residuals is  0.07 
+ 0.3
+Fit based upon off diagonal values = 0.98
+Measures of factor score adequacy             
+                                                   ML2  ML3  ML1
+Correlation of (regression) scores with factors   0.92 0.92 1.00
+Multiple R square of scores with factors          0.85 0.84 1.00
+Minimum correlation of possible factor scores     0.69 0.68 0.99
+> fa.diagram(efa_female, main = "Female 3-Factor EFA")
+> 

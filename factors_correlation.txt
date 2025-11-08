@@ -1,0 +1,22 @@
+
+
+# Fit CFA on cfa_data with ordinal indicators
+cfa_fit <- cfa(model_3factor, data = cfa_data, estimator = "WLSMV", ordered = names(cfa_data))
+
+# Extract individual latent factor scores (regression method)
+factor_scores <- lavPredict(cfa_fit)
+
+# Prepare external measures data for the same participants
+external_vars <- c("PCL5_Total", "HSCL25_Total", "PSS14_Total", "Trauma_Event_Checklist_37")
+external_data <- yourdata[rownames(cfa_data), external_vars]
+
+# Combine factor scores and external measures
+correlation_data <- data.frame(factor_scores, external_data)
+
+# Compute correlations
+cor_results <- cor(correlation_data, use = "pairwise.complete.obs")
+
+# Show correlations of latent factors with external measures
+print(cor_results[colnames(factor_scores), external_vars])
+
+

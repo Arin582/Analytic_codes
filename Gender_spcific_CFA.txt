@@ -1,0 +1,102 @@
+
+
+library(haven)       # to read SPSS
+library(dplyr)       # data manipulation
+library(lavaan)      # CFA
+library(semTools)    # reliability (omega)
+
+# Load SPSS data (change path accordingly)
+data <- read()
+
+# PHQ items excluding PHQ4 and PHQ11
+phq_items <- c("PHQ1","PHQ2","PHQ3","PHQ5","PHQ6",
+               "PHQ7","PHQ8","PHQ9","PHQ10",
+               "PHQ12","PHQ13","PHQ14","PHQ15")
+
+# Prepare female and male datasets
+data_female <- data %>%
+  filter(Gender == 2) %>%
+  select(all_of(phq_items)) %>%
+  mutate(across(everything(), as.numeric)) %>%
+  na.omit()
+
+data_male <- data %>%
+  filter(Gender == 1) %>%
+  select(all_of(phq_items)) %>%
+  mutate(across(everything(), as.numeric)) %>%
+  na.omit()
+
+# Define CFA model syntax
+cfa_model <- '
+  F1 =~ PHQ10 + PHQ9 + PHQ6 + PHQ8
+  F2 =~ PHQ3 + PHQ2 + PHQ5 + PHQ7 + PHQ15 + PHQ14
+  F3 =~ PHQ13 + PHQ1 + PHQ12
+  F1 ~~ F2
+  F1 ~~ F3
+  F2 ~~ F3
+'
+
+# Fit CFA for females with DWLS estimator for ordinal variables
+fit_female <- cfa(cfa_model, data = data_female,
+                  estimator = "WLSMV",
+                  ordered = phq_items,
+                  std.lv = TRUE)
+
+# Fit CFA for males
+fit_male <- cfa(cfa_model, data = data_male,
+                estimator = "WLSMV",
+                ordered = phq_items,
+                std.lv = TRUE)
+
+# Summary of model fit and standardized estimates for females
+summary(fit_female, fit.measures = TRUE, standardized = TRUE)
+
+# Summary of model fit and standardized estimates for males
+summary(fit_male, fit.measures = TRUE, standardized = TRUE)
+
+# Calculate and print McDonald's omega reliability for female factors
+omega_female <- reliability(fit_female)
+print(omega_female)
+
+# Calculate and print McDonald's omega reliability for male factors
+omega_male <- reliability(fit_male)
+print(omega_male)
+
+
+# Load necessary packages
+library(lavaan)
+library(dplyr)
+
+# Make sure your data is cleaned and the gender variable has no missing values
+data <- data %>% filter(!is.na(Gender))
+
+# Define your CFA model syntax (using lowercase variable names for PHQ items)
+cfa_model <- '
+  F1 =~ phq10 + phq9 + phq6 + phq8
+  F2 =~ phq3 + phq2 + phq5 + phq7 + phq15 + phq14
+  F3 =~ phq13 + phq1 + phq12
+  F1 ~~ F2
+  F1 ~~ F3
+  F2 ~~ F3
+'
+
+# Define list of the PHQ items to use, matching their lowercase names
+phq_items <- c("phq1", "phq2", "phq3", "phq5", "phq6", "phq7", "phq8", "phq9", "phq10", "phq12", "phq13", "phq14", "phq15")
+
+# Convert Gender into a factor with labels, if not done yet
+data$Gender <- factor(data$Gender, levels = c(1, 2), labels = c("Male", "Female"))
+
+# Step 1: Fit the configural invariance model (no constraints across groups)
+configural <- cfa(cfa_model, data = data, group = "Gender", estimator = "WLSMV", ordered = phq_items)
+
+# Step 2: Fit the metric invariance model (factor loadings constrained equal)
+metric <- cfa(cfa_model, data = data, group = "Gender",
+              estimator = "WLSMV",
+              ordered = phq_items,
+              group.equal = "loadings")
+
+# Step 3: Compare models with the scaled chi-square difference test
+# Note: For WLSMV, use lavaan’s `lavTestLRT()`
+library(lavaan)
+lavTestLRT(configural, metric)
+

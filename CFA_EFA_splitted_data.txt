@@ -1,0 +1,75 @@
+# ---------------------------
+# Load libraries
+# ---------------------------
+library(haven)       # to read .sav
+library(psych)       # for EFA, alpha, KMO, Bartlett
+library(lavaan)      # for CFA
+library(semTools)    # for reliability (compRelSEM)
+# ---------------------------
+# 1. Load data
+# ---------------------------
+data <- read
+# Select PHQ items (excluding PHQ4 and PHQ11)
+phq_items <- data[, paste0("PHQ", c(1:3,5:10,12:15))]
+# ---------------------------
+# 2. Split data randomly into EFA and CFA halves
+# ---------------------------
+set.seed(123)
+split <- sample(c(TRUE, FALSE), nrow(phq_items), replace = TRUE)
+efa_data <- phq_items[split, ]
+cfa_data <- phq_items[!split, ]
+cat("EFA sample size:", nrow(efa_data), "\n")
+cat("CFA sample size:", nrow(cfa_data), "\n")
+# ---------------------------
+# 3. Exploratory Factor Analysis (EFA) on split data
+# ---------------------------
+# Convert ordinal factors to numeric (0,1,2)
+efa_data_num <- data.frame(lapply(efa_data, function(x) as.numeric(x) - 1))
+
+# Polychoric correlation matrix
+efa_poly <- polychoric(efa_data_num)$rho
+
+# KMO test for sampling adequacy
+kmo_result <- KMO(efa_poly)
+print(kmo_result)
+
+# Bartlett's test of sphericity (from psych package)
+bartlett_result <- cortest.bartlett(efa_poly, n = nrow(efa_data_num))
+print(bartlett_result)
+
+# Parallel analysis to suggest number of factors
+fa.parallel(efa_poly, n.obs = nrow(efa_data_num), fm = "minres", fa = "fa",
+            main = "Parallel Analysis for PHQ items")
+
+# Run EFA with 3 factors (adjust based on parallel analysis/scree)
+efa_result <- fa(efa_poly, nfactors = 3, rotate = "oblimin", fm = "minres")
+print(efa_result)
+# ---------------------------
+# 4. Confirmatory Factor Analysis (CFA) on the other split
+# ---------------------------
+# Convert CFA data to numeric (0,1,2)
+cfa_data_num <- data.frame(lapply(cfa_data, function(x) as.numeric(x) - 1))
+# Define CFA model (3 factors)
+cfa_model <- '
+  F1 =~ PHQ10 + PHQ9 + PHQ6 + PHQ8
+  F2 =~ PHQ3 + PHQ2 + PHQ5 + PHQ7 + PHQ15 + PHQ14
+  F3 =~ PHQ13 + PHQ1 + PHQ12
+  F1 ~~ F2
+  F1 ~~ F3
+  F2 ~~ F3
+'
+
+
+# Run CFA
+cfa_fit <- cfa(cfa_model,
+               data = cfa_data_num,
+               estimator = "DWLS",
+               ordered = colnames(cfa_data_num),
+               std.lv = TRUE)
+
+# CFA summary
+summary(cfa_fit, fit.measures = TRUE, standardized = TRUE)
+
+# Compute McDonald's omega per factor
+rel <- compRelSEM(cfa_fit)
+print(rel)
